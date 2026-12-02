@@ -540,7 +540,8 @@ func deleteKMSAlias(t *testing.T, kmsClient *kms.KMS, alias *kms.AliasListEntry)
 	return true
 }
 
-// cleanupAllKMSKeys finds the notifications keys (kms.tf) of test stacks by alias.
+// cleanupAllKMSKeys finds KMS keys left by test stacks (older module versions
+// created a notifications key) by alias.
 func cleanupAllKMSKeys(t *testing.T, sess *session.Session) {
 	t.Log("\n[KMS Keys]")
 	kmsClient := kms.New(sess)
