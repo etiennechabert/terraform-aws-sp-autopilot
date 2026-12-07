@@ -26,6 +26,10 @@ const URLState = (function() {
         return null;
     }
 
+    // The default rate is left out of the URL. Compared with a tolerance: it's a float.
+    const DEFAULT_ON_DEMAND_RATE = 0.1;
+    const RATE_EPSILON = 1e-9;
+
     const VALID_PATTERNS = new Set(['ecommerce', 'flat', 'batch', 'business-hours', 'random', 'custom', 'custom-paste', 'custom-url']);
     const CUSTOM_PATTERNS = new Set(['custom', 'custom-paste', 'custom-url']);
 
@@ -52,7 +56,7 @@ const URLState = (function() {
         if (state.savingsPercentage !== undefined) {
             params.set('savings', state.savingsPercentage.toString());
         }
-        if (state.onDemandRate !== undefined && state.onDemandRate !== 0.1) {
+        if (state.onDemandRate !== undefined && Math.abs(state.onDemandRate - DEFAULT_ON_DEMAND_RATE) > RATE_EPSILON) {
             params.set('rate', state.onDemandRate.toString());
         }
         if (state.contrast !== undefined && state.contrast !== 100) {
