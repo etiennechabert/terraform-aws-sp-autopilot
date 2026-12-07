@@ -351,7 +351,7 @@ def test_webhooks_reach_the_purchaser_and_reporter_only(template):
 
 def test_default_encryption(template):
     stack = Stack(template, **EMAIL)
-    assert stack.properties("NotificationsTopic")["KmsMasterKeyId"] == "<NotificationsKey.Arn>"
+    assert "KmsMasterKeyId" not in stack.properties("NotificationsTopic")
     for queue in ("PurchaseIntentsQueue", "PurchaseIntentsDlq"):
         assert stack.properties(queue)["KmsMasterKeyId"] == "alias/aws/sqs"
     rule = stack.properties("ReportsBucket")["BucketEncryption"][
@@ -360,41 +360,10 @@ def test_default_encryption(template):
     assert rule["ServerSideEncryptionByDefault"] == {"SSEAlgorithm": "AES256"}
 
 
-def test_the_topic_s_key_lets_cloudwatch_alarms_publish(template):
-    # An AWS managed key such as alias/aws/sns can't: alarm notifications then fail
-    # with "CloudWatch Alarms does not have authorization to access the SNS topic
-    # encryption key" (seen in a real deployment).
-    stack = Stack(template, **EMAIL, EnablePurchaser="true")
-    key = stack.properties("NotificationsKey")
-    assert key["EnableKeyRotation"] is True
-    assert {
-        "Sid": "CloudWatchAlarms",
-        "Effect": "Allow",
-        "Principal": {"Service": "cloudwatch.amazonaws.com"},
-        "Action": ["kms:Decrypt", "kms:GenerateDataKey*"],
-        "Resource": "*",
-        "Condition": {"StringEquals": {"aws:SourceAccount": "123456789012"}},
-    } in key["KeyPolicy"]["Statement"]
-    assert (
-        stack.properties("NotificationsKeyAlias")["AliasName"] == "alias/sp-autopilot-notifications"
-    )
-    for function in FUNCTIONS:
-        sns = next(
-            p for p in stack.properties(f"{function}Role")["Policies"] if p["PolicyName"] == "sns"
-        )
-        assert {
-            "Effect": "Allow",
-            "Action": ["kms:GenerateDataKey*", "kms:Decrypt"],
-            "Resource": "<NotificationsKey.Arn>",
-        } in sns["PolicyDocument"]["Statement"]
-
-
-def test_a_key_of_your_own_replaces_the_stack_s(template):
+def test_keys_of_your_own(template):
     key = "arn:aws:kms:eu-west-1:123456789012:key/abcd"
     stack = Stack(template, **EMAIL, SnsKmsKey=key, SqsKmsKey="", ReportsKmsKeyArn=key)
     assert stack.properties("NotificationsTopic")["KmsMasterKeyId"] == key
-    assert "NotificationsKey" not in stack.resources()
-    assert "NotificationsKeyAlias" not in stack.resources()
     sns = next(p for p in stack.properties("SchedulerRole")["Policies"] if p["PolicyName"] == "sns")
     assert [s["Action"] for s in sns["PolicyDocument"]["Statement"]] == [["sns:Publish"]]
     assert "KmsMasterKeyId" not in stack.properties("PurchaseIntentsQueue")

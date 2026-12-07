@@ -12,7 +12,7 @@ The module's resources, one for one:
 
 | Module file | Stack resources |
 |---|---|
-| `sns.tf`, `kms.tf` | `NotificationsTopic`, `EmailSubscription`, and the topic's key: `NotificationsKey`, `NotificationsKeyAlias` |
+| `sns.tf` | `NotificationsTopic`, `EmailSubscription` |
 | `sqs.tf` | `PurchaseIntentsQueue`, `PurchaseIntentsDlq`, `PurchaseIntentsQueuePolicy`, `DlqDepthAlarm` |
 | `s3.tf` | `ReportsBucket` and its policy; `ReportsLogsBucket` and its policy when access logging is on |
 | `lambda.tf`, `iam.tf`, `cloudwatch.tf`, `eventbridge.tf` | per function: log group, role with the same inline policies, function, EventBridge rule and permission, error alarm |
@@ -80,7 +80,7 @@ Quick-create links only take a template [stored in S3](https://docs.aws.amazon.c
 
 ## 7. Found along the way, fixed in both editions
 
-- **Alarms couldn't notify.** The topic was encrypted with the AWS managed `alias/aws/sns` key, whose policy can't let CloudWatch publish. In the sandbox deployment the scheduler's error alarm fired and its action failed with "CloudWatch Alarms does not have authorization to access the SNS topic encryption key". The module (`kms.tf`) and the stack (`NotificationsKey`) now create a key whose policy allows CloudWatch in the account, and give the Lambda roles its use; a key of your own replaces it.
+- **Alarms couldn't notify.** The topic was encrypted with the AWS managed `alias/aws/sns` key, whose policy can't let CloudWatch publish. In the sandbox deployment the scheduler's error alarm fired and its action failed with "CloudWatch Alarms does not have authorization to access the SNS topic encryption key". The topic is now unencrypted by default; to encrypt it, give a customer managed key whose policy allows CloudWatch and the Lambda roles.
 - **Queue visibility.** It was fixed at 300 seconds while the purchaser's timeout can be up to 900, so a long run saw its in-flight intents again. It now follows the purchaser's timeout.
 - **Access logs.** The module's access-logs bucket had no policy for S3's logging service, which new buckets (ACLs disabled) require, so logs weren't delivered. It now has the stack's policy.
 

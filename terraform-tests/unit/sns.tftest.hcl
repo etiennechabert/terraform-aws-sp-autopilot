@@ -217,3 +217,29 @@ run "test_email_subscriptions_topic_arn" {
     error_message = "Should have exactly two email subscriptions"
   }
 }
+
+# Test: The topic is not encrypted at rest unless a key is given
+run "test_sns_topic_unencrypted_by_default" {
+  command = plan
+
+  assert {
+    condition     = aws_sns_topic.notifications.kms_master_key_id == null
+    error_message = "The notifications topic should not be encrypted by default"
+  }
+}
+
+# Test: encryption.sns_kms_key encrypts the topic
+run "test_sns_topic_encrypted_with_given_key" {
+  command = plan
+
+  variables {
+    encryption = {
+      sns_kms_key = "arn:aws:kms:us-east-1:123456789012:key/99999999-8888-7777-6666-555555555555"
+    }
+  }
+
+  assert {
+    condition     = aws_sns_topic.notifications.kms_master_key_id == "arn:aws:kms:us-east-1:123456789012:key/99999999-8888-7777-6666-555555555555"
+    error_message = "The notifications topic should use the given key"
+  }
+}
