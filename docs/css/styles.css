@@ -1724,7 +1724,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* High contrast mode support */
-@media (prefers-contrast: high) {
+@media (prefers-contrast: more) {
     .card {
         border-width: 2px;
     }
@@ -1878,9 +1878,11 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Vertical Slider */
 .slider-vertical {
-    writing-mode: bt-lr;
-    -webkit-appearance: slider-vertical;
-    appearance: slider-vertical;
+    /* Vertical, lowest value at the bottom. Replaces the obsolete
+       "writing-mode: bt-lr" and "appearance: slider-vertical". */
+    writing-mode: vertical-lr;
+    direction: rtl;
+    appearance: auto;
     width: 6px;
     height: 180px;
     flex: 1;

@@ -71,7 +71,7 @@
                             </div>
                             <div class="contrast-compact">
                                 <span class="contrast-compact-label">Contrast</span>
-                                <input type="range" id="contrast-slider-compact" class="slider" min="0" max="200" value="100" step="5">
+                                <input type="range" id="contrast-slider-compact" class="slider" min="0" max="200" value="100" step="5" aria-label="Contrast">
                                 <span class="control-value" id="contrast-display-compact">100%</span>
                             </div>
                         </div>
@@ -492,7 +492,7 @@
                 <pre class="modal-cli-code"><code id="modal-cli-command"></code></pre>
             </div>
 
-            <textarea id="modal-textarea" class="modal-textarea" rows="4" placeholder="Paste the JSON array here, e.g. [58.00, 54.02, 53.52, ...]"></textarea>
+            <textarea id="modal-textarea" class="modal-textarea" rows="4" aria-label="Usage data as a JSON array" placeholder="Paste the JSON array here, e.g. [58.00, 54.02, 53.52, ...]"></textarea>
             <div id="modal-error" class="modal-error hidden"></div>
 
             <div class="modal-disclaimer">
