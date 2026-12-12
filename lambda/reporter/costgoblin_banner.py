@@ -238,9 +238,11 @@ _GOBLIN_WEBP_BASE64 = (
 )
 
 # Colours of costgoblin.com. The card prints with its background (print-color-adjust), or a
-# report saved as PDF would show light text on a white page. ".cg-banner p" clears the
-# margin the footer gives its paragraphs, so a paragraph of the card that has a margin of
-# its own (the title) is named with two classes, or that rule would clear it too.
+# report saved as PDF would show light text on a white page, and in one piece (break-inside),
+# or a page break could cut it in two. ".cg-banner p" clears the margin the footer gives its
+# paragraphs, so a paragraph of the card that has a margin of its own (the title) is named
+# with two classes, or that rule would clear it too. Under 600px the coffee button may wrap:
+# on a 320px screen "Buy me a coffee anyway" is wider than the card.
 BANNER_CSS = """
         .cg-banner {
             margin: 20px 0 0;
@@ -254,6 +256,7 @@ BANNER_CSS = """
             background: radial-gradient(ellipse at top left, rgba(16, 185, 129, 0.15), transparent 60%), #0d0f0d;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+            break-inside: avoid;
         }
         .cg-banner p {
             margin: 0;
@@ -354,6 +357,9 @@ BANNER_CSS = """
             .cg-banner-coffee {
                 flex-direction: column;
                 align-items: flex-start;
+            }
+            .cg-banner-coffee-cta {
+                white-space: normal;
             }
         }
 """
