@@ -24,6 +24,7 @@ from html_sections import (
     _render_plan_card_metrics,
     _render_plan_details,
     build_plans_breakdown_section_html,
+    build_raw_data_section_html,
 )
 
 
@@ -309,3 +310,14 @@ class TestBuildPlansBreakdownSection:
         }
         html = build_plans_breakdown_section_html(breakdown, [], 2, 0.0, 19.31, 0.0)
         assert "N/A" in html
+
+
+class TestFooterBanner:
+    def test_savings_under_a_cent_are_not_printed_as_zero(self):
+        html = build_raw_data_section_html(None, "2026-04-01 00:00:00 UTC", 0.004)
+        assert "No savings yet" in html
+        assert "helped you save" not in html
+
+    def test_savings_of_a_cent_are_printed(self):
+        html = build_raw_data_section_html(None, "2026-04-01 00:00:00 UTC", 0.006)
+        assert "helped you save <strong>$0.01</strong>" in html

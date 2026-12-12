@@ -82,8 +82,13 @@ def mock_clients():
         }
 
 
-def test_handler_success_with_active_plans(mock_env_vars, mock_clients, aws_mock_builder):
+def test_handler_success_with_active_plans(
+    mock_env_vars, mock_clients, aws_mock_builder, monkeypatch
+):
     """Test successful report generation with active Savings Plans."""
+    # The footer assertions below read the HTML report
+    monkeypatch.setenv("REPORT_FORMAT", "html")
+
     # Mock SpendingAnalyzer - Cost Explorer coverage data
     mock_clients["ce"].get_savings_plans_coverage.return_value = aws_mock_builder.coverage(
         coverage_percentage=75.0
@@ -128,11 +133,27 @@ def test_handler_success_with_active_plans(mock_env_vars, mock_clients, aws_mock
     assert s3_call["Bucket"] == "test-bucket"
     assert "savings-plans-report_" in s3_call["Key"]
 
+    # The footer's banner links to CostGoblin with its source in the link and no referrer,
+    # carries the goblin in the page itself, and keeps the coffee note with the month's savings
+    report_html = s3_call["Body"].decode("utf-8")
+    assert (
+        'href="https://costgoblin.com/?utm_source=sp-autopilot&amp;utm_medium=report"'
+        ' target="_blank" rel="noopener noreferrer"'
+    ) in report_html
+    assert 'src="data:image/webp;base64,' in report_html
+    assert "helped you save <strong>$" in report_html
+    assert "☕ Buy me a coffee</a>" in report_html
+    assert ".cg-banner {" in report_html
+
     # Verify email was sent (EMAIL_REPORTS=true)
     assert mock_clients["sns"].publish.called
     sns_call = mock_clients["sns"].publish.call_args[1]
     assert sns_call["TopicArn"] == "arn:aws:sns:us-east-1:123456789012:test-topic"
     assert "Savings Plans Report" in sns_call["Subject"]
+
+    # The report email points to CostGoblin too, with its own source in the link
+    assert "CostGoblin" in sns_call["Message"]
+    assert "https://costgoblin.com/?utm_source=sp-autopilot&utm_medium=email" in sns_call["Message"]
 
 
 def test_handler_success_without_email(mock_env_vars, mock_clients, aws_mock_builder, monkeypatch):
@@ -167,8 +188,13 @@ def test_handler_success_without_email(mock_env_vars, mock_clients, aws_mock_bui
     assert not mock_clients["sns"].publish.called
 
 
-def test_handler_success_with_no_active_plans(mock_env_vars, mock_clients, aws_mock_builder):
+def test_handler_success_with_no_active_plans(
+    mock_env_vars, mock_clients, aws_mock_builder, monkeypatch
+):
     """Test successful execution when no Savings Plans exist."""
+    # The banner assertions below read the HTML report
+    monkeypatch.setenv("REPORT_FORMAT", "html")
+
     # Mock no coverage (no plans)
     mock_clients["ce"].get_savings_plans_coverage.return_value = aws_mock_builder.coverage(
         coverage_percentage=0.0
@@ -197,6 +223,11 @@ def test_handler_success_with_no_active_plans(mock_env_vars, mock_clients, aws_m
 
     # Report still generated and uploaded
     assert mock_clients["s3"].put_object.called
+
+    # With nothing saved yet, the banner's coffee note says so
+    report_html = mock_clients["s3"].put_object.call_args[1]["Body"].decode("utf-8")
+    assert "No savings yet" in report_html
+    assert "☕ Buy me a coffee anyway</a>" in report_html
 
 
 def test_handler_csv_format(mock_env_vars, mock_clients, aws_mock_builder, monkeypatch):
