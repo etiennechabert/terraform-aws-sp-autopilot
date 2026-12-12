@@ -1,4 +1,4 @@
-![CostGoblin × SP-Autopilot, open-source cloud cost tools: the CostGoblin goblin flies a small plane marked "Autopilot: ON", trailing a cloud of gold coins](https://raw.githubusercontent.com/etiennechabert/terraform-aws-sp-autopilot/main/docs/images/readme-banner.jpg)
+![CostGoblin × SP-Autopilot, open-source cloud cost tools: the CostGoblin goblin flies a small plane marked "SP-Autopilot: ON", trailing a cloud of gold coins](https://raw.githubusercontent.com/etiennechabert/terraform-aws-sp-autopilot/main/docs/images/readme-banner.jpg)
 
 # SP Autopilot
 
