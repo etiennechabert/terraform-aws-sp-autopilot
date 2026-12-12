@@ -1,3 +1,5 @@
+![CostGoblin × SP-Autopilot, open-source cloud cost tools: the CostGoblin goblin flies a small plane marked "SP-Autopilot: ON", trailing a cloud of gold coins](https://raw.githubusercontent.com/etiennechabert/terraform-aws-sp-autopilot/main/docs/images/readme-banner.jpg)
+
 # SP Autopilot
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
@@ -16,6 +18,8 @@
 Automates AWS Savings Plans purchases based on usage analysis, maintaining consistent coverage while limiting financial exposure through incremental commitments.
 
 [**Try the interactive simulator**](https://etiennechabert.github.io/terraform-aws-sp-autopilot/) to visualize strategies and find the optimal Savings Plan for your workload before deploying.
+
+SP Autopilot has a sibling by the same author: [CostGoblin](https://costgoblin.com/?utm_source=sp-autopilot&utm_medium=readme), a free, open-source desktop app for AWS and Google Cloud cost analytics. Your billing data never leaves your machine.
 
 ## Key Features
 
