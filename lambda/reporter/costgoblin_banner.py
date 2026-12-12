@@ -1,7 +1,8 @@
 """CostGoblin banner for the HTML report's footer.
 
 One dark card in CostGoblin's colours: the goblin, what CostGoblin is and a link to it,
-and under a rule the coffee note that used to be a card of its own.
+and under a rule the coffee note that used to be a card of its own. It takes the width of
+the report: on a wide page the button to CostGoblin sits at the right, above the coffee one.
 
 The goblin is embedded in the page, so a report stays one file and opening it asks
 costgoblin.com for nothing.
@@ -242,8 +243,7 @@ _GOBLIN_WEBP_BASE64 = (
 # its own (the title) is named with two classes, or that rule would clear it too.
 BANNER_CSS = """
         .cg-banner {
-            max-width: 720px;
-            margin: 20px auto 0;
+            margin: 20px 0 0;
             border: 1px solid #1a1f1a;
             border-radius: 12px;
             overflow: hidden;
@@ -257,21 +257,24 @@ BANNER_CSS = """
         }
         .cg-banner p {
             margin: 0;
+            text-wrap: pretty;
         }
         .cg-banner-main {
-            display: flex;
-            align-items: flex-end;
-            gap: 20px;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            grid-template-areas: "goblin text cta";
+            align-items: end;
+            column-gap: 20px;
             padding: 20px 24px 0;
         }
         .cg-banner-goblin {
+            grid-area: goblin;
             display: block;
-            flex-shrink: 0;
             width: 132px;
             height: auto;
         }
         .cg-banner-text {
-            flex: 1;
+            grid-area: text;
             min-width: 0;
             padding-bottom: 20px;
         }
@@ -307,7 +310,9 @@ BANNER_CSS = """
             transform: scale(1.05);
         }
         .cg-banner-cta {
-            margin-top: 12px;
+            grid-area: cta;
+            align-self: center;
+            margin-bottom: 20px;
             background-color: #10b981;
             color: #050505;
         }
@@ -329,11 +334,22 @@ BANNER_CSS = """
             background-color: #ffdd00;
             color: #000;
         }
+        @media (max-width: 820px) {
+            .cg-banner-main {
+                grid-template-columns: auto 1fr;
+                grid-template-areas: "goblin text" "goblin cta";
+            }
+            .cg-banner-text {
+                padding-bottom: 12px;
+            }
+            .cg-banner-cta {
+                justify-self: start;
+            }
+        }
         @media (max-width: 600px) {
             .cg-banner-main {
-                flex-direction: column-reverse;
-                align-items: flex-start;
-                gap: 0;
+                grid-template-columns: 1fr;
+                grid-template-areas: "text" "cta" "goblin";
             }
             .cg-banner-coffee {
                 flex-direction: column;
@@ -373,8 +389,8 @@ def render_banner(monthly_savings: float) -> str:
                             CostGoblin is a free, open-source desktop app for AWS and Google Cloud cost analytics.
                             Your billing data never leaves your machine.
                         </p>
-                        <a class="cg-banner-cta" href="{COSTGOBLIN_URL}" target="_blank" rel="noopener noreferrer">Get CostGoblin →</a>
                     </div>
+                    <a class="cg-banner-cta" href="{COSTGOBLIN_URL}" target="_blank" rel="noopener noreferrer">Get CostGoblin →</a>
                 </div>
                 <div class="cg-banner-coffee">
                     <p>{coffee_text}</p>
