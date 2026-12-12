@@ -238,7 +238,8 @@ def send_report_email(
         f"  Console: {s3_console_url}",
         "",
         "Want to see where the rest of your AWS bill goes?",
-        "Try CostGoblin, an open-source desktop app by the same author: https://costgoblin.com",
+        "Try CostGoblin, an open-source desktop app by the same author:",
+        "https://costgoblin.com/?utm_source=sp-autopilot&utm_medium=email",
         "",
         "This is an automated report from AWS Savings Plans Automation.",
     ]

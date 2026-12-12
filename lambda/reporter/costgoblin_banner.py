@@ -10,8 +10,12 @@ costgoblin.com for nothing.
 
 from __future__ import annotations
 
+from html import escape
 
-COSTGOBLIN_URL = "https://costgoblin.com"
+
+# The link says where the visit comes from, since it sends no referrer: the tag names the
+# tool and the report, never the account, the bucket or the reader.
+COSTGOBLIN_URL = "https://costgoblin.com/?utm_source=sp-autopilot&utm_medium=report"
 COFFEE_URL = "https://buymeacoffee.com/etiennechak"
 
 # docs/goblin-320.png of etiennechabert/cost-goblin, scaled to 264x217 and saved as WebP
@@ -396,7 +400,7 @@ def render_banner(monthly_savings: float) -> str:
                             Your billing data never leaves your machine.
                         </p>
                     </div>
-                    <a class="cg-banner-cta" href="{COSTGOBLIN_URL}" target="_blank" rel="noopener noreferrer">Get CostGoblin →</a>
+                    <a class="cg-banner-cta" href="{escape(COSTGOBLIN_URL)}" target="_blank" rel="noopener noreferrer">Get CostGoblin →</a>
                 </div>
                 <div class="cg-banner-coffee">
                     <p>{coffee_text}</p>

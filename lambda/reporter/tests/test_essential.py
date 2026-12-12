@@ -133,10 +133,13 @@ def test_handler_success_with_active_plans(
     assert s3_call["Bucket"] == "test-bucket"
     assert "savings-plans-report_" in s3_call["Key"]
 
-    # The footer's banner links to CostGoblin without sending it a referrer, carries the
-    # goblin in the page itself, and keeps the coffee note with the month's savings
+    # The footer's banner links to CostGoblin with its source in the link and no referrer,
+    # carries the goblin in the page itself, and keeps the coffee note with the month's savings
     report_html = s3_call["Body"].decode("utf-8")
-    assert 'href="https://costgoblin.com" target="_blank" rel="noopener noreferrer"' in report_html
+    assert (
+        'href="https://costgoblin.com/?utm_source=sp-autopilot&amp;utm_medium=report"'
+        ' target="_blank" rel="noopener noreferrer"'
+    ) in report_html
     assert 'src="data:image/webp;base64,' in report_html
     assert "helped you save <strong>$" in report_html
     assert "☕ Buy me a coffee</a>" in report_html
@@ -148,9 +151,9 @@ def test_handler_success_with_active_plans(
     assert sns_call["TopicArn"] == "arn:aws:sns:us-east-1:123456789012:test-topic"
     assert "Savings Plans Report" in sns_call["Subject"]
 
-    # The report email points to CostGoblin too
+    # The report email points to CostGoblin too, with its own source in the link
     assert "CostGoblin" in sns_call["Message"]
-    assert "https://costgoblin.com" in sns_call["Message"]
+    assert "https://costgoblin.com/?utm_source=sp-autopilot&utm_medium=email" in sns_call["Message"]
 
 
 def test_handler_success_without_email(mock_env_vars, mock_clients, aws_mock_builder, monkeypatch):
