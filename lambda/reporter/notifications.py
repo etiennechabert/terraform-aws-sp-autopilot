@@ -10,6 +10,8 @@ import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
+from shared.constants import COSTGOBLIN_URL
+
 
 if TYPE_CHECKING:
     from mypy_boto3_sns.client import SNSClient
@@ -236,6 +238,9 @@ def send_report_email(
         "Alternative access:",
         f"  S3: s3://{bucket_name}/{s3_object_key}",
         f"  Console: {s3_console_url}",
+        "",
+        "Want to see where the rest of your AWS bill goes? Try CostGoblin, an",
+        f"open-source desktop app by the same author: {COSTGOBLIN_URL}",
         "",
         "This is an automated report from AWS Savings Plans Automation.",
     ]

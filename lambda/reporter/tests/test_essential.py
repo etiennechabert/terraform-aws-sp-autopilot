@@ -128,11 +128,21 @@ def test_handler_success_with_active_plans(mock_env_vars, mock_clients, aws_mock
     assert s3_call["Bucket"] == "test-bucket"
     assert "savings-plans-report_" in s3_call["Key"]
 
+    # The HTML report's footer points to CostGoblin, without sending it a referrer
+    report_html = s3_call["Body"].decode("utf-8")
+    assert (
+        '<a href="https://costgoblin.com" target="_blank" rel="noopener noreferrer"' in report_html
+    )
+
     # Verify email was sent (EMAIL_REPORTS=true)
     assert mock_clients["sns"].publish.called
     sns_call = mock_clients["sns"].publish.call_args[1]
     assert sns_call["TopicArn"] == "arn:aws:sns:us-east-1:123456789012:test-topic"
     assert "Savings Plans Report" in sns_call["Subject"]
+
+    # The report email points to CostGoblin too
+    assert "CostGoblin" in sns_call["Message"]
+    assert "https://costgoblin.com" in sns_call["Message"]
 
 
 def test_handler_success_without_email(mock_env_vars, mock_clients, aws_mock_builder, monkeypatch):

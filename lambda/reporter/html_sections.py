@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from shared import sp_calculations
+from shared.constants import COSTGOBLIN_URL
 
 
 _TABLE_CLOSE = """
@@ -285,7 +286,7 @@ def build_breakdown_table_html(
 def build_raw_data_section_html(
     raw_data: dict[str, Any] | None, report_timestamp: str, monthly_savings: float = 0.0
 ) -> str:
-    """Collapsible raw AWS data panel + footer with optional coffee nudge."""
+    """Collapsible raw AWS data panel + footer with the coffee nudge and the CostGoblin pointer."""
     html = """
         </div>
 """
@@ -342,6 +343,9 @@ def build_raw_data_section_html(
         <div class="footer">
 {coffee_html}
             <p style="margin-top: 20px;">
+                Want to see where the rest of your AWS bill goes? Try <a href="{COSTGOBLIN_URL}" target="_blank" rel="noopener noreferrer" style="color: #2196f3; text-decoration: none;">CostGoblin</a>, an open-source desktop app by the same author. Your billing data stays on your machine.
+            </p>
+            <p style="margin-top: 8px;">
                 Generated: {report_timestamp} | <a href="https://github.com/etiennechabert/terraform-aws-sp-autopilot" target="_blank" style="color: #2196f3; text-decoration: none;">terraform-aws-sp-autopilot</a> <span style="opacity: 0.6;">| Open source | Apache 2.0</span>
             </p>
         </div>
