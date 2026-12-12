@@ -11,6 +11,7 @@ import logging
 from typing import Any
 
 from chart_data import prepare_chart_and_preview_json
+from costgoblin_banner import BANNER_CSS
 from html_sections import (
     build_plans_breakdown_section_html,
     build_raw_data_section_html,
@@ -374,7 +375,7 @@ def generate_html_report(
         .footer p {{
             margin: 2px 0;
         }}
-        .no-data {{
+{BANNER_CSS}        .no-data {{
             text-align: center;
             padding: 40px;
             color: #6c757d;

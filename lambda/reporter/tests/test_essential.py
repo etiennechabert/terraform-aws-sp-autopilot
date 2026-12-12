@@ -133,11 +133,14 @@ def test_handler_success_with_active_plans(
     assert s3_call["Bucket"] == "test-bucket"
     assert "savings-plans-report_" in s3_call["Key"]
 
-    # The HTML report's footer points to CostGoblin, without sending it a referrer
+    # The footer's banner links to CostGoblin without sending it a referrer, carries the
+    # goblin in the page itself, and keeps the coffee note with the month's savings
     report_html = s3_call["Body"].decode("utf-8")
-    assert (
-        '<a href="https://costgoblin.com" target="_blank" rel="noopener noreferrer"' in report_html
-    )
+    assert 'href="https://costgoblin.com" target="_blank" rel="noopener noreferrer"' in report_html
+    assert 'src="data:image/webp;base64,' in report_html
+    assert "helped you save <strong>$" in report_html
+    assert "☕ Buy me a coffee</a>" in report_html
+    assert ".cg-banner {" in report_html
 
     # Verify email was sent (EMAIL_REPORTS=true)
     assert mock_clients["sns"].publish.called
@@ -182,8 +185,13 @@ def test_handler_success_without_email(mock_env_vars, mock_clients, aws_mock_bui
     assert not mock_clients["sns"].publish.called
 
 
-def test_handler_success_with_no_active_plans(mock_env_vars, mock_clients, aws_mock_builder):
+def test_handler_success_with_no_active_plans(
+    mock_env_vars, mock_clients, aws_mock_builder, monkeypatch
+):
     """Test successful execution when no Savings Plans exist."""
+    # The banner assertions below read the HTML report
+    monkeypatch.setenv("REPORT_FORMAT", "html")
+
     # Mock no coverage (no plans)
     mock_clients["ce"].get_savings_plans_coverage.return_value = aws_mock_builder.coverage(
         coverage_percentage=0.0
@@ -212,6 +220,11 @@ def test_handler_success_with_no_active_plans(mock_env_vars, mock_clients, aws_m
 
     # Report still generated and uploaded
     assert mock_clients["s3"].put_object.called
+
+    # With nothing saved yet, the banner's coffee note says so
+    report_html = mock_clients["s3"].put_object.call_args[1]["Body"].decode("utf-8")
+    assert "No savings yet" in report_html
+    assert "☕ Buy me a coffee anyway</a>" in report_html
 
 
 def test_handler_csv_format(mock_env_vars, mock_clients, aws_mock_builder, monkeypatch):
