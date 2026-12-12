@@ -82,8 +82,13 @@ def mock_clients():
         }
 
 
-def test_handler_success_with_active_plans(mock_env_vars, mock_clients, aws_mock_builder):
+def test_handler_success_with_active_plans(
+    mock_env_vars, mock_clients, aws_mock_builder, monkeypatch
+):
     """Test successful report generation with active Savings Plans."""
+    # The footer assertions below read the HTML report
+    monkeypatch.setenv("REPORT_FORMAT", "html")
+
     # Mock SpendingAnalyzer - Cost Explorer coverage data
     mock_clients["ce"].get_savings_plans_coverage.return_value = aws_mock_builder.coverage(
         coverage_percentage=75.0

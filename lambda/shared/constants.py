@@ -76,11 +76,3 @@ CONFIG_ENABLE_COMPUTE_SP = "enable_compute_sp"
 CONFIG_ENABLE_SAGEMAKER_SP = "enable_sagemaker_sp"
 CONFIG_ENABLE_DATABASE_SP = "enable_database_sp"
 CONFIG_LOOKBACK_HOURS = "lookback_hours"
-
-
-# ============================================================================
-# Related Projects
-# ============================================================================
-# Recommended at the bottom of the reporter's HTML report and report email
-
-COSTGOBLIN_URL = "https://costgoblin.com"

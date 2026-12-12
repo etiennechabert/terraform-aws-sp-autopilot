@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from shared import sp_calculations
-from shared.constants import COSTGOBLIN_URL
 
 
 _TABLE_CLOSE = """
@@ -318,7 +317,7 @@ def build_raw_data_section_html(
                 <p style="margin: 0 0 6px; color: #6d4c41;">
                     The human behind this tool is fueled by overpriced Berlin coffees — maybe you can help?
                 </p>
-                <a href="https://buymeacoffee.com/etiennechak" target="_blank"
+                <a href="https://buymeacoffee.com/etiennechak" target="_blank" rel="noopener noreferrer"
                    style="display: inline-block; margin-top: 6px; padding: 6px 16px; background-color: #ffdd00; color: #000; font-weight: bold; border-radius: 6px; text-decoration: none; font-size: 0.9em; transition: transform 0.2s;"
                    onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
                     ☕ Buy me a coffee
@@ -331,7 +330,7 @@ def build_raw_data_section_html(
                 <p style="margin: 0 0 4px; color: #6d4c41;">
                     No savings yet — but once Savings Plans Autopilot kicks in, it'll earn its Berlin flat white.
                 </p>
-                <a href="https://buymeacoffee.com/etiennechak" target="_blank"
+                <a href="https://buymeacoffee.com/etiennechak" target="_blank" rel="noopener noreferrer"
                    style="display: inline-block; margin-top: 6px; padding: 6px 16px; background-color: #ffdd00; color: #000; font-weight: bold; border-radius: 6px; text-decoration: none; font-size: 0.9em; transition: transform 0.2s;"
                    onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
                     ☕ Buy me a coffee anyway
@@ -343,10 +342,10 @@ def build_raw_data_section_html(
         <div class="footer">
 {coffee_html}
             <p style="margin-top: 20px;">
-                Want to see where the rest of your AWS bill goes? Try <a href="{COSTGOBLIN_URL}" target="_blank" rel="noopener noreferrer" style="color: #2196f3; text-decoration: none;">CostGoblin</a>, an open-source desktop app by the same author. Your billing data stays on your machine.
+                Want to see where the rest of your AWS bill goes? Try <a href="https://costgoblin.com" target="_blank" rel="noopener noreferrer" style="color: #2196f3; text-decoration: none;">CostGoblin</a>, an open-source desktop app by the same author. Your billing data stays on your machine.
             </p>
             <p style="margin-top: 8px;">
-                Generated: {report_timestamp} | <a href="https://github.com/etiennechabert/terraform-aws-sp-autopilot" target="_blank" style="color: #2196f3; text-decoration: none;">terraform-aws-sp-autopilot</a> <span style="opacity: 0.6;">| Open source | Apache 2.0</span>
+                Generated: {report_timestamp} | <a href="https://github.com/etiennechabert/terraform-aws-sp-autopilot" target="_blank" rel="noopener noreferrer" style="color: #2196f3; text-decoration: none;">terraform-aws-sp-autopilot</a> <span style="opacity: 0.6;">| Open source | Apache 2.0</span>
             </p>
         </div>
     </div>
