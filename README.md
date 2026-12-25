@@ -159,7 +159,7 @@ purchase_strategy = {
 #### Other Settings
 
 - **`renewal_window_days`** (default: `14`): how many days before a Savings Plan expires to schedule its replacement. The scheduler excludes expiring plans from its coverage calculation, treating the commitment as already gone, so a replacement is queued proactively. Must be larger than the gap between scheduler and purchaser runs (9 days with defaults), otherwise the plan expires before the replacement is purchased.
-- **`purchase_cooldown_days`** (default: `7`): after purchasing a Savings Plan, block new purchases for that specific SP type (Compute, Database, or SageMaker) for this many days. Prevents duplicates while Cost Explorer data catches up (24-48h lag).
+- **`purchase_cooldown_days`** (default: `7`): after purchasing a Savings Plan, block new purchases for that specific SP type (Compute, Database, or SageMaker) for this many days. Prevents duplicates while Cost Explorer data catches up (24-48h lag). A plan that is still `payment-pending` or `queued` blocks its type until AWS activates it.
 - **`min_commitment_per_plan`** (default: `0.001`): minimum hourly commitment per plan in USD. AWS minimum is $0.001/hr.
 
 ### `sp_plans`

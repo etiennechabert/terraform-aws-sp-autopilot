@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from shared.constants import AWS_TYPE_TO_KEY
-from shared.savings_plans_metrics import get_active_savings_plans
+from shared.savings_plans_metrics import COMMITTED_STATES, get_active_savings_plans
 from shared.sp_types import SP_TYPES, get_term
 from shared.split_strategies import calculate_split
 
@@ -13,8 +13,8 @@ logger = logging.getLogger()
 
 
 def _get_current_commitments(savingsplans_client: Any) -> dict[str, float]:
-    """Get total hourly commitment per SP type from active plans."""
-    plans = get_active_savings_plans(savingsplans_client)
+    """Get total hourly commitment per SP type, including purchased plans not active yet."""
+    plans = get_active_savings_plans(savingsplans_client, states=COMMITTED_STATES)
     commitments: dict[str, float] = {}
     for plan in plans:
         key = AWS_TYPE_TO_KEY.get(plan["plan_type"])
