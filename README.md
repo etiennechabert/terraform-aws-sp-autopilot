@@ -312,7 +312,6 @@ lambda_config = {
    - `savingsplans:CreateSavingsPlan`
    - `savingsplans:TagResource`
    - `savingsplans:DescribeSavingsPlans`
-   - `savingsplans:DescribeSavingsPlansOfferings`
    - `ce:GetSavingsPlansCoverage`
 
 See [organizations example](examples/organizations/README.md) for complete setup.
@@ -371,7 +370,7 @@ This module calls several AWS APIs through its Lambda functions. Understanding t
 | API Call | Used By | Purpose |
 |----------|---------|---------|
 | `GetSavingsPlansCoverage` | Scheduler, Purchaser, Reporter | Core data source. Fetches hourly/daily coverage data to determine what percentage of eligible spend is covered by Savings Plans. The scheduler uses this to calculate the coverage gap; the purchaser re-checks at purchase time; the reporter uses it for trend charts. |
-| `GetSavingsPlansUtilization` | Scheduler, Purchaser, Reporter | Fetches utilization metrics (how much of your committed spend is actually being used). Low utilization means you're paying for unused commitments; the reporter flags this and triggers alerts. |
+| `GetSavingsPlansUtilization` | Scheduler, Reporter | Fetches utilization metrics (how much of your committed spend is actually being used). Low utilization means you're paying for unused commitments; the reporter flags this and triggers alerts. |
 | `GetSavingsPlansPurchaseRecommendation` | Scheduler, Reporter | Retrieves AWS's own purchase recommendations based on your historical usage. The scheduler uses this when `target = { aws = {} }` instead of computing a target internally. The reporter always calls it to display the AWS recommendation alongside other strategies in the scheduler preview section of the report. |
 #### Savings Plans (`savingsplans`)
 

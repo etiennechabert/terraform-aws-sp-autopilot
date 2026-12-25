@@ -1091,8 +1091,6 @@ Resources:
             Statement:
               - Effect: Allow
                 Action:
-                  - ce:GetSavingsPlansPurchaseRecommendation
-                  - ce:GetSavingsPlansUtilization
                   - ce:GetSavingsPlansCoverage
                 Resource: "*"
         - PolicyName: sqs
@@ -1120,7 +1118,6 @@ Resources:
               - Effect: Allow
                 Action:
                   - savingsplans:DescribeSavingsPlans
-                  - savingsplans:DescribeSavingsPlansOfferings
                   - savingsplans:CreateSavingsPlan
                   - savingsplans:TagResource
                 Resource: "*"
@@ -1275,7 +1272,6 @@ Resources:
               - Effect: Allow
                 Action:
                   - savingsplans:DescribeSavingsPlans
-                  - savingsplans:DescribeSavingsPlansOfferings
                 Resource: "*"
         - !If
           - HasReadOnlyRole
