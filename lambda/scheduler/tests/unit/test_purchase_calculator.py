@@ -548,3 +548,25 @@ def test_static_already_at_target():
     result = purchase_calculator.calculate_purchase_need(config, clients)
 
     assert len(result) == 0
+
+
+def test_static_counts_commitment_not_active_yet():
+    """Pending and queued plans count towards the target, so the gap is not bought twice."""
+    from unittest.mock import Mock
+
+    plans = [
+        {"savingsPlanType": "Compute", "commitment": "1.0", "state": "active"},
+        {"savingsPlanType": "Compute", "commitment": "2.5", "state": "payment-pending"},
+        {"savingsPlanType": "Compute", "commitment": "0.5", "state": "queued"},
+    ]
+    sp_client = Mock()
+    sp_client.describe_savings_plans.side_effect = lambda states: {
+        "savingsPlans": [p for p in plans if p["state"] in states]
+    }
+
+    result = purchase_calculator.calculate_purchase_need(
+        _static_config(static_commitment=5.0), {"ce": Mock(), "savingsplans": sp_client}
+    )
+
+    assert len(result) == 1
+    assert result[0]["hourly_commitment"] == pytest.approx(1.0)

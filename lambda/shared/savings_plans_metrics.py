@@ -9,6 +9,7 @@ other lambdas for metrics and analysis.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -25,6 +26,11 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger(__name__)
+
+# Purchased plans AWS has not activated yet: the payment is still processing, or the plan
+# starts at a later date.
+PENDING_STATES = ("payment-pending", "queued")
+COMMITTED_STATES = ("active", *PENDING_STATES)
 
 
 def _initialize_breakdown_by_type(plans: list[dict[str, Any]]) -> dict[str, Any]:
@@ -111,6 +117,7 @@ def get_recent_purchase_sp_types(
 
     Cost Explorer data lags 24-48h, so recent purchases make coverage
     calculations unreliable. This prevents double-purchasing per SP type.
+    Pending and queued plans always count: they are purchased, but not covering usage yet.
 
     Args:
         savingsplans_client: Boto3 Savings Plans client
@@ -123,10 +130,18 @@ def get_recent_purchase_sp_types(
         return set()
 
     cutoff = datetime.now(UTC) - timedelta(days=cooldown_days)
-    plans = get_active_savings_plans(savingsplans_client)
+    plans = get_active_savings_plans(savingsplans_client, states=COMMITTED_STATES)
     recent_types: set[str] = set()
 
     for plan in plans:
+        if plan["state"] in PENDING_STATES:
+            sp_key = AWS_TYPE_TO_KEY.get(plan["plan_type"])
+            if sp_key:
+                logger.info(
+                    f"Recent purchase detected: {sp_key} plan {plan['plan_id']} is {plan['state']}"
+                )
+                recent_types.add(sp_key)
+            continue
         start_str = plan.get("start_date", "")
         if not start_str or start_str == "Unknown":
             continue
@@ -148,15 +163,17 @@ def get_recent_purchase_sp_types(
 
 def get_active_savings_plans(
     savingsplans_client: SavingsPlansClient,
+    states: Sequence[str] = ("active",),
 ) -> list[dict[str, Any]]:
     """
-    Get all active Savings Plans with details.
+    Get Savings Plans with details, by default the active ones only.
 
     Args:
         savingsplans_client: Boto3 Savings Plans client
+        states: Plan states to include (e.g. COMMITTED_STATES)
 
     Returns:
-        list: Active Savings Plans with details:
+        list: Savings Plans with details:
             [
                 {
                     "plan_id": "...",
@@ -173,11 +190,11 @@ def get_active_savings_plans(
     Raises:
         ClientError: If Savings Plans API call fails
     """
-    logger.info("Fetching active Savings Plans")
+    logger.info(f"Fetching Savings Plans in states: {', '.join(states)}")
 
     try:
-        params = {"states": ["active"]}
-        response = savingsplans_client.describe_savings_plans(states=["active"])
+        params = {"states": list(states)}
+        response = savingsplans_client.describe_savings_plans(**params)
 
         # Capture raw AWS response for debugging
         add_response(
@@ -188,7 +205,7 @@ def get_active_savings_plans(
         )
 
         savings_plans = response.get("savingsPlans", [])
-        logger.info(f"Found {len(savings_plans)} active Savings Plans")
+        logger.info(f"Found {len(savings_plans)} Savings Plans")
 
         plans_data = []
         for plan in savings_plans:
