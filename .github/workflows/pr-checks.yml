@@ -242,7 +242,9 @@ jobs:
           name: cloudformation-coverage
           path: cloudformation/coverage.xml
           if-no-files-found: error
-          retention-days: 1
+          # sonarcloud-fork-prs.yml downloads it for a fork PR once a maintainer
+          # approves that run, which can wait up to 30 days.
+          retention-days: 30
 
   # Stage 2: Lambda tests (runs after Stage 1 passes)
   lambda-tests:
@@ -299,7 +301,9 @@ jobs:
             lambda/purchaser/coverage.xml
             lambda/reporter/coverage.xml
           if-no-files-found: error
-          retention-days: 1
+          # sonarcloud-fork-prs.yml downloads them for a fork PR once a maintainer
+          # approves that run, which can wait up to 30 days.
+          retention-days: 30
 
   # Stage 3: SonarCloud analysis (reuses the Lambda Tests coverage; nothing depends on it)
   sonarcloud:
