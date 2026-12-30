@@ -1,0 +1,131 @@
+name: SonarCloud (fork PRs)
+
+# A pull request from a fork runs PR Checks without this repository's secrets,
+# so the SonarCloud job there skips it. This workflow scans it once PR Checks
+# has passed, in this repository's context where SONAR_TOKEN exists, and only
+# after a maintainer approves the run (required reviewers on the
+# `sonarcloud-fork` environment).
+#
+# Everything that comes from the pull request is untrusted: its code, its branch
+# name and the coverage reports its run uploaded. This workflow only reads them:
+# it never installs, builds, imports or runs anything from the PR, never expands
+# PR data inside a `run:` script (it goes through env vars), and takes the
+# scanner's settings from the default branch's sonar-project.properties, never
+# from the PR's copy.
+
+on:
+  workflow_run:
+    workflows: ["PR Checks"]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  sonarcloud:
+    name: SonarCloud (fork PR)
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    environment: sonarcloud-fork
+    permissions:
+      contents: read       # check out the PR, read the default branch's scanner settings
+      actions: read        # download the coverage reports of the PR Checks run
+      pull-requests: read  # find the PR the run belongs to
+
+    steps:
+      # workflow_run lists no pull request when the head is in a fork, so look up
+      # the open PR whose head is that fork branch at exactly this commit.
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          matches=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" \
+            | jq -c --arg sha "$HEAD_SHA" '[.[] | select(.head.sha == $sha) | {number, base: .base.ref, head: .head.ref}]')
+          if [ "$(jq 'length' <<<"$matches")" != "1" ]; then
+            echo "::error::Expected one open pull request at $HEAD_SHA, found: $matches"
+            exit 1
+          fi
+          number=$(jq -r '.[0].number' <<<"$matches")
+          base=$(jq -r '.[0].base' <<<"$matches")
+          head=$(jq -r '.[0].head' <<<"$matches")
+          # These go into the scanner's arguments: allow plain branch names only.
+          [[ "$number" =~ ^[0-9]+$ ]] || { echo "::error::Unexpected PR number"; exit 1; }
+          for ref in "$base" "$head"; do
+            [[ "$ref" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::Unsupported branch name"; exit 1; }
+          done
+          {
+            echo "number=$number"
+            echo "base=$base"
+            echo "head=$head"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.event.workflow_run.head_repository.full_name }}
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0  # Full git history for SonarCloud blame
+          persist-credentials: false
+
+      # SonarCloud finds the PR's changed lines against the base branch, which
+      # the fork's checkout doesn't have.
+      - name: Fetch the base branch
+        env:
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ steps.pr.outputs.base }}
+        run: git fetch --no-tags "https://github.com/$REPO.git" "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      # The PR's own sonar-project.properties could point the scanner (and the
+      # token) elsewhere, so the scan reads the default branch's copy instead.
+      - name: Take the scanner settings from the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$REPO/contents/sonar-project.properties?ref=$DEFAULT_BRANCH" \
+            > "$RUNNER_TEMP/sonar-project.properties"
+
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lambda-coverage
+          path: lambda
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Download CloudFormation coverage report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cloudformation-coverage
+          path: cloudformation
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Waits for the quality gate, as the PR Checks job does for the repository's
+      # own branches. SonarCloud reports the result on the pull request itself.
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dproject.settings=${{ runner.temp }}/sonar-project.properties
+            -Dsonar.scm.revision=${{ github.event.workflow_run.head_sha }}
+            -Dsonar.pullrequest.key=${{ steps.pr.outputs.number }}
+            -Dsonar.pullrequest.branch=${{ steps.pr.outputs.head }}
+            -Dsonar.pullrequest.base=${{ steps.pr.outputs.base }}
+            -Dsonar.qualitygate.wait=true

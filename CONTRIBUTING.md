@@ -59,6 +59,9 @@ Optional scopes: `scheduler`, `purchaser`, `terraform`, `ci`, `docs`, `database-
 | **Terraform Validation** | `terraform fmt -check` and `terraform validate` |
 | **Security Scan** | tfsec for HIGH/CRITICAL issues |
 | **Lambda Tests** | pytest with coverage |
+| **SonarCloud** | Code quality and coverage on new code |
+
+On a pull request from a fork, the checks start once a maintainer approves the run. SonarCloud then runs in a separate workflow that a maintainer approves too. The integration tests, which need AWS credentials, run on `main` after the merge.
 
 ### Review Process
 
