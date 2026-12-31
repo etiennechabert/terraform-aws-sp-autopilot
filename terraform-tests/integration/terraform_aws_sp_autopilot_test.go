@@ -1,13 +1,14 @@
 package test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
 
-	"github.com/aws/aws-sdk-go/aws"
-	"github.com/aws/aws-sdk-go/service/cloudwatchevents"
-	"github.com/aws/aws-sdk-go/service/lambda"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchevents"
+	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	terratest_aws "github.com/gruntwork-io/terratest/modules/aws"
 	"github.com/gruntwork-io/terratest/modules/terraform"
 	"github.com/stretchr/testify/assert"
@@ -180,17 +181,18 @@ func TestFullDeploymentAndCleanup(t *testing.T) {
 	assert.Contains(t, purchaserLambdaName, uniquePrefix+suffixPurchaser, "Purchaser Lambda name should contain expected function name")
 
 	// Validate Lambda function configuration
+	ctx := context.Background()
 	lambdaClient := terratest_aws.NewLambdaClient(t, awsRegion)
 
-	schedulerConfig, err := lambdaClient.GetFunction(&lambda.GetFunctionInput{
+	schedulerConfig, err := lambdaClient.GetFunction(ctx, &lambda.GetFunctionInput{
 		FunctionName: aws.String(schedulerLambdaName),
 	})
 	require.NoError(t, err, "Failed to get Scheduler Lambda function configuration")
 	require.NotNil(t, schedulerConfig.Configuration, "Scheduler Lambda configuration should not be nil")
 
-	assert.Equal(t, "python3.14", *schedulerConfig.Configuration.Runtime, "Scheduler Lambda runtime should be python3.14")
-	assert.Equal(t, "handler.handler", *schedulerConfig.Configuration.Handler, "Scheduler Lambda handler should be handler.handler")
-	assert.Equal(t, int64(300), *schedulerConfig.Configuration.Timeout, "Scheduler Lambda timeout should be 300 seconds")
+	assert.Equal(t, "python3.14", string(schedulerConfig.Configuration.Runtime), "Scheduler Lambda runtime should be python3.14")
+	assert.Equal(t, "handler.handler", aws.ToString(schedulerConfig.Configuration.Handler), "Scheduler Lambda handler should be handler.handler")
+	assert.Equal(t, int32(300), aws.ToInt32(schedulerConfig.Configuration.Timeout), "Scheduler Lambda timeout should be 300 seconds")
 
 	t.Log("✓ Lambda functions validated")
 
@@ -231,22 +233,22 @@ func TestFullDeploymentAndCleanup(t *testing.T) {
 	assert.Contains(t, purchaserRuleName, uniquePrefix+suffixPurchaser, "Purchaser rule name should contain expected rule name")
 
 	// Validate EventBridge rule details
-	sess, err := terratest_aws.NewAuthenticatedSession(awsRegion)
+	cfg, err := terratest_aws.NewAuthenticatedSession(awsRegion)
 	require.NoError(t, err, "Failed to create AWS session")
 
-	eventsClient := cloudwatchevents.New(sess)
+	eventsClient := cloudwatchevents.NewFromConfig(*cfg)
 
-	schedulerRuleOutput, err := eventsClient.DescribeRule(&cloudwatchevents.DescribeRuleInput{
+	schedulerRuleOutput, err := eventsClient.DescribeRule(ctx, &cloudwatchevents.DescribeRuleInput{
 		Name: aws.String(schedulerRuleName),
 	})
 	require.NoError(t, err, "Failed to describe Scheduler EventBridge rule")
-	assert.Equal(t, "ENABLED", *schedulerRuleOutput.State, "Scheduler rule should be ENABLED")
+	assert.Equal(t, "ENABLED", string(schedulerRuleOutput.State), "Scheduler rule should be ENABLED")
 
-	purchaserRuleOutput, err := eventsClient.DescribeRule(&cloudwatchevents.DescribeRuleInput{
+	purchaserRuleOutput, err := eventsClient.DescribeRule(ctx, &cloudwatchevents.DescribeRuleInput{
 		Name: aws.String(purchaserRuleName),
 	})
 	require.NoError(t, err, "Failed to describe Purchaser EventBridge rule")
-	assert.Equal(t, "ENABLED", *purchaserRuleOutput.State, "Purchaser rule should be ENABLED")
+	assert.Equal(t, "ENABLED", string(purchaserRuleOutput.State), "Purchaser rule should be ENABLED")
 
 	t.Log("✓ EventBridge rules validated")
 

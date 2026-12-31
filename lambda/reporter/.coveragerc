@@ -21,9 +21,6 @@ omit =
     test_*.py
     */test_*.py
 
-[xml]
-output = coverage.xml
-
 exclude_lines =
     pragma: no cover
     def __repr__
@@ -32,3 +29,6 @@ exclude_lines =
     if __name__ == .__main__.:
     if TYPE_CHECKING:
     @abstractmethod
+
+[xml]
+output = coverage.xml
