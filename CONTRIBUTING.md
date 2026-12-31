@@ -82,3 +82,5 @@ module "savings_plans" {
   source = "github.com/etiennechabert/terraform-aws-sp-autopilot?ref=v1.2.3"
 }
 ```
+
+<!-- Throwaway change to test cancel-waiting-integration.yml; this PR is closed, never merged. -->
