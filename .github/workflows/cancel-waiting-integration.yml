@@ -9,9 +9,15 @@ name: Cancel waiting PR runs
 #
 # pull_request, not pull_request_target: GitHub blocks pull_request_target in
 # public repositories by default since 2 December 2026 (the run ends in
-# startup_failure). A fork PR's token is read-only, so the job skips fork PRs,
-# which don't need it: PR Checks skips the integration job for fork
-# PRs, and integration-fork-prs.yml waits for approval outside the shared group.
+# startup_failure). Two cases it misses:
+# - GitHub starts no pull_request run for a PR with a merge conflict, so closing
+#   or drafting a conflicted PR cancels nothing: cancel its waiting run by hand.
+# - A fork PR's token is read-only, so the job skips fork PRs. None of their runs
+#   waits in the shared group (PR Checks skips the integration job for fork PRs,
+#   and integration-fork-prs.yml waits for approval outside it), but a fork PR's
+#   PR Checks run still finishes after the PR is closed or drafted, and the
+#   integration-fork-prs.yml run it starts then asks for an approval: reject it.
+#
 # It checks out nothing and runs none of the PR's code: the PR values it reads
 # (its number, head commit, head repository and branch) go through env vars,
 # and the branch name only ever as a jq argument.
