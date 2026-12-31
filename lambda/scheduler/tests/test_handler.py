@@ -193,6 +193,33 @@ def test_get_recent_purchase_sp_types_ignores_old_plan():
     assert get_recent_purchase_sp_types(mock_client, cooldown_days=7) == set()
 
 
+def test_get_recent_purchase_sp_types_blocks_plans_not_active_yet():
+    """Pending and queued plans block their type whatever their start date says."""
+    from shared.savings_plans_metrics import get_recent_purchase_sp_types
+
+    plans = [
+        {"savingsPlanId": "sp-1", "savingsPlanType": "Compute", "state": "payment-pending"},
+        {
+            "savingsPlanId": "sp-2",
+            "savingsPlanType": "Database",
+            "state": "queued",
+            "start": (datetime.now(UTC) - timedelta(days=30)).isoformat(),
+        },
+        {
+            "savingsPlanId": "sp-3",
+            "savingsPlanType": "SageMaker",
+            "state": "active",
+            "start": (datetime.now(UTC) - timedelta(days=30)).isoformat(),
+        },
+    ]
+    mock_client = Mock()
+    mock_client.describe_savings_plans.side_effect = lambda states: {
+        "savingsPlans": [p for p in plans if p["state"] in states]
+    }
+
+    assert get_recent_purchase_sp_types(mock_client, cooldown_days=7) == {"compute", "database"}
+
+
 def test_get_recent_purchase_sp_types_zero_cooldown():
     """Test get_recent_purchase_sp_types returns empty set when cooldown is 0 (disabled)."""
     from shared.savings_plans_metrics import get_recent_purchase_sp_types
