@@ -7,17 +7,27 @@ name: Cancel waiting PR runs
 # merged, closed or back in draft, nobody approves that run any more, so cancel
 # whatever PR Checks run of its head commit hasn't finished.
 #
-# pull_request_target, so a fork PR's closing can cancel too. It checks out
-# nothing and runs none of the PR's code: the PR values it reads (its number,
-# head commit, head repository and branch) go through env vars, and the branch
-# name, which a fork chooses, only ever as a jq argument.
+# pull_request, not pull_request_target: GitHub blocks pull_request_target in
+# public repositories by default since 2 December 2026 (the run ends in
+# startup_failure). Two cases it misses:
+# - GitHub starts no pull_request run for a PR with a merge conflict, so closing
+#   or drafting a conflicted PR cancels nothing: cancel its waiting run by hand.
+# - A fork PR's token is read-only, so the job skips fork PRs. None of their runs
+#   waits in the shared group (PR Checks skips the integration job for fork PRs,
+#   and integration-fork-prs.yml waits for approval outside it), but a fork PR's
+#   PR Checks run still finishes after the PR is closed or drafted, and the
+#   integration-fork-prs.yml run it starts then asks for an approval: reject it.
+#
+# It checks out nothing and runs none of the PR's code: the PR values it reads
+# (its number, head commit, head repository and branch) go through env vars,
+# and the branch name only ever as a jq argument.
 #
 # It cancels only runs of this PR's own head repository and branch: another PR
 # can have the same head commit (a maintainer's copy of a fork PR, or a fork
 # that pushed a commit of ours on purpose to cancel our runs by closing its PR).
 
 on:
-  pull_request_target:
+  pull_request:
     types: [closed, converted_to_draft]
 
 permissions: {}
@@ -25,6 +35,7 @@ permissions: {}
 jobs:
   cancel:
     name: Cancel unfinished PR Checks runs
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       actions: write        # cancel the runs
