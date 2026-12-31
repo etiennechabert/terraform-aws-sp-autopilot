@@ -385,8 +385,8 @@ run "test_purchaser_cost_explorer_policy" {
   }
 
   assert {
-    condition     = contains(jsondecode(aws_iam_role_policy.purchaser_cost_explorer[0].policy).Statement[0].Action, "ce:GetSavingsPlansPurchaseRecommendation")
-    error_message = "Purchaser Cost Explorer policy should include ce:GetSavingsPlansPurchaseRecommendation"
+    condition     = toset(jsondecode(aws_iam_role_policy.purchaser_cost_explorer[0].policy).Statement[0].Action) == toset(["ce:GetSavingsPlansCoverage"])
+    error_message = "Purchaser Cost Explorer policy should only allow the actions its Lambda calls"
   }
 }
 
@@ -432,18 +432,8 @@ run "test_purchaser_savingsplans_policy" {
   }
 
   assert {
-    condition     = contains(jsondecode(aws_iam_role_policy.purchaser_savingsplans[0].policy).Statement[0].Action, "savingsplans:DescribeSavingsPlans")
-    error_message = "Purchaser Savings Plans policy should include savingsplans:DescribeSavingsPlans"
-  }
-
-  assert {
-    condition     = contains(jsondecode(aws_iam_role_policy.purchaser_savingsplans[0].policy).Statement[0].Action, "savingsplans:CreateSavingsPlan")
-    error_message = "Purchaser Savings Plans policy should include savingsplans:CreateSavingsPlan"
-  }
-
-  assert {
-    condition     = contains(jsondecode(aws_iam_role_policy.purchaser_savingsplans[0].policy).Statement[0].Action, "savingsplans:TagResource")
-    error_message = "Purchaser Savings Plans policy should include savingsplans:TagResource"
+    condition     = toset(jsondecode(aws_iam_role_policy.purchaser_savingsplans[0].policy).Statement[0].Action) == toset(["savingsplans:DescribeSavingsPlans", "savingsplans:CreateSavingsPlan", "savingsplans:TagResource"])
+    error_message = "Purchaser Savings Plans policy should only allow the actions its Lambda calls"
   }
 }
 
@@ -660,8 +650,8 @@ run "test_reporter_savingsplans_policy" {
   }
 
   assert {
-    condition     = contains(jsondecode(aws_iam_role_policy.reporter_savingsplans[0].policy).Statement[0].Action, "savingsplans:DescribeSavingsPlans")
-    error_message = "Reporter Savings Plans policy should include savingsplans:DescribeSavingsPlans"
+    condition     = toset(jsondecode(aws_iam_role_policy.reporter_savingsplans[0].policy).Statement[0].Action) == toset(["savingsplans:DescribeSavingsPlans"])
+    error_message = "Reporter Savings Plans policy should only allow the actions its Lambda calls"
   }
 }
 

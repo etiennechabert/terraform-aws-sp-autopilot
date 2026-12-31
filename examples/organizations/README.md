@@ -90,7 +90,6 @@ Create two roles for least privilege access:
       "savingsplans:CreateSavingsPlan",
       "savingsplans:TagResource",
       "savingsplans:DescribeSavingsPlans",
-      "savingsplans:DescribeSavingsPlansOfferings",
       "ce:GetSavingsPlansCoverage"
     ],
     "Resource": "*"
@@ -169,7 +168,6 @@ cat > purchaser-permissions.json <<EOF
       "savingsplans:CreateSavingsPlan",
       "savingsplans:TagResource",
       "savingsplans:DescribeSavingsPlans",
-      "savingsplans:DescribeSavingsPlansOfferings",
       "ce:GetSavingsPlansCoverage"
     ],
     "Resource": "*"

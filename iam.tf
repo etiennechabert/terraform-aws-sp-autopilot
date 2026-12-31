@@ -196,8 +196,6 @@ resource "aws_iam_role_policy" "purchaser_cost_explorer" {
     Statement = [{
       Effect = "Allow"
       Action = [
-        "ce:GetSavingsPlansPurchaseRecommendation",
-        "ce:GetSavingsPlansUtilization",
         "ce:GetSavingsPlansCoverage"
       ]
       Resource = "*"
@@ -257,7 +255,6 @@ resource "aws_iam_role_policy" "purchaser_savingsplans" {
       Effect = "Allow"
       Action = [
         "savingsplans:DescribeSavingsPlans",
-        "savingsplans:DescribeSavingsPlansOfferings",
         "savingsplans:CreateSavingsPlan",
         "savingsplans:TagResource"
       ]
@@ -399,8 +396,7 @@ resource "aws_iam_role_policy" "reporter_savingsplans" {
     Statement = [{
       Effect = "Allow"
       Action = [
-        "savingsplans:DescribeSavingsPlans",
-        "savingsplans:DescribeSavingsPlansOfferings"
+        "savingsplans:DescribeSavingsPlans"
       ]
       Resource = "*"
     }]
