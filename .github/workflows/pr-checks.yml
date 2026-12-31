@@ -392,8 +392,8 @@ jobs:
     name: Terraform Integration Tests
     # A fork PR gets no AWS secrets, so it can only fail here, and while it waits
     # for the aws-integration approval it holds the shared concurrency group and
-    # every later run queues behind it. Fork changes are integration-tested on
-    # main once merged.
+    # every later run queues behind it. Fork PRs are integration-tested after
+    # this run instead, by integration-fork-prs.yml, once a maintainer approves.
     if: >-
       github.event.pull_request.draft != true &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
