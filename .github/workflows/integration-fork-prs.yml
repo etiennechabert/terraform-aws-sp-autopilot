@@ -1,0 +1,226 @@
+name: Integration tests (fork PRs)
+# What a maintainer approves: the run itself is on main, so without this name
+# nothing on it says which fork and commit it would test.
+run-name: >-
+  Integration tests of ${{ github.event.workflow_run.head_repository.full_name }}:${{ github.event.workflow_run.head_branch }}
+  at ${{ github.event.workflow_run.head_sha }}
+
+# A pull request from a fork runs PR Checks without this repository's secrets,
+# so the Terraform integration tests there skip it. This workflow runs them once
+# PR Checks has passed, in this repository's context where the AWS credentials
+# exist, and only after a maintainer approves the run.
+#
+# Unlike the SonarCloud scan, these tests RUN the pull request's code (its
+# Terraform, Lambdas and Go tests) with the AWS credentials. Approving a run
+# means: I have read this pull request's diff at this commit, and it may use the
+# integration account. So:
+# - The run's name gives the fork, branch and commit: check that the commit is
+#   the one you read before approving.
+# - The approval is its own job (`approval`, on the `aws-integration`
+#   environment), outside the `aws-integration-tests` concurrency group, so a run
+#   waiting for it doesn't hold up main's or the repository's own PRs' runs.
+# - The tests check out the pull request merged into its base, as PR Checks
+#   tested it, and stop unless that merge is of the commit the run was created
+#   for: a push after the approval is never run under it. Each push starts a new
+#   run that asks again.
+# - This runs in the default branch's cache scope, which main's workflows
+#   restore from, and the PR's code can write a cache there: any step can, with
+#   the token the runner holds for the job. setup-go's cache is therefore off
+#   here and in pr-checks.yml's integration job, the job that holds the AWS
+#   credentials on main, so nothing it runs can come from a cache this run
+#   wrote. The jobs that restore main's pip and npm caches hold no secrets and
+#   only read the repository.
+# - The PR's commit status is set by a job that runs none of the PR's code.
+
+on:
+  workflow_run:
+    workflows: ["PR Checks"]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  approval:
+    name: Approve integration tests (fork PR)
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    environment: aws-integration
+    permissions:
+      actions: read        # read the environment's reviewers
+      pull-requests: read  # find the PR the run belongs to
+      statuses: write      # mark the PR's commit pending
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+
+    steps:
+      # GitHub creates an environment that a job names and that doesn't exist yet
+      # with no reviewers, and then runs the job unapproved: stop unless this run
+      # had to wait for a maintainer's approval.
+      - name: Require a maintainer's approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          reviewed=$(gh api "repos/$REPO/environments/aws-integration" \
+            --jq 'any(.protection_rules[]?; .type == "required_reviewers")')
+          if [ "$reviewed" != "true" ]; then
+            echo "::error::The aws-integration environment has no required reviewers. Add them in Settings > Environments, then re-run this job."
+            exit 1
+          fi
+
+      # workflow_run lists no pull request when the head is in a fork, so look up
+      # the open PR whose head is that fork branch at exactly this commit.
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          matches=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" \
+            | jq -c --arg sha "$HEAD_SHA" '[.[] | select(.head.sha == $sha) | {number}]')
+          if [ "$(jq 'length' <<<"$matches")" != "1" ]; then
+            echo "::error::Expected one open pull request at $HEAD_SHA, found: $matches"
+            exit 1
+          fi
+          number=$(jq -r '.[0].number' <<<"$matches")
+          [[ "$number" =~ ^[0-9]+$ ]] || { echo "::error::Unexpected PR number"; exit 1; }
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Mark the pull request's commit pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state=pending \
+            -f context="Integration tests (fork PR)" -f description="Running after approval" \
+            -f target_url="$RUN_URL" > /dev/null
+
+  # Keep these steps in step with the terraform-integration-tests job of
+  # pr-checks.yml, which runs them for main and the repository's own branches.
+  integration:
+    name: Terraform Integration Tests (fork PR)
+    needs: approval
+    runs-on: ubuntu-latest
+    # The credentials the tests use on main. Its branch policy admits this run
+    # because workflow_run runs on the default branch; the approval was asked
+    # for by the job above.
+    environment: aws-integration-auto
+    concurrency:
+      group: aws-integration-tests
+      cancel-in-progress: false
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+      GO_VERSION: '1.26'
+      TERRAFORM_VERSION: '1.11.0'
+
+    steps:
+      # Depth 2 brings the merge's parents: in a depth-1 clone the merge commit
+      # has none, and the check below couldn't read HEAD^2.
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ needs.approval.outputs.number }}/merge
+          fetch-depth: 2
+          persist-credentials: false
+
+      # The merge ref follows the pull request; a commit pushed after the
+      # approval is run only by its own run, once approved.
+      - name: Check the merge is of the approved commit
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$(git rev-parse HEAD^2)" != "$HEAD_SHA" ]; then
+            echo "::error::The pull request's merge ref no longer merges $HEAD_SHA"
+            exit 1
+          fi
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_DEFAULT_REGION }}
+
+      - name: Pre-Test Cleanup
+        working-directory: terraform-tests/integration
+        run: |
+          echo "Cleaning up any orphaned resources before tests..."
+          go mod download
+          go test -v -timeout 10m -run TestCleanupAllOrphanedResources || true
+
+      - name: Install Terratest Dependencies
+        working-directory: terraform-tests/integration
+        run: |
+          go mod tidy
+          go mod download
+          go mod verify
+
+      - name: Run Terratest Integration Tests
+        working-directory: terraform-tests/integration
+        run: |
+          go test -v -timeout 30m -parallel 1 -failfast -skip TestCleanupAllOrphanedResources
+        env:
+          TF_VAR_environment: ci-test
+          TF_VAR_project_name: sp-autopilot-ci
+
+      - name: Cleanup AWS Resources
+        if: always()
+        working-directory: terraform-tests/integration
+        run: |
+          echo "Cleaning up any remaining test resources..."
+          go test -v -timeout 10m -run TestCleanupAllOrphanedResources || true
+
+  # Shows the result on the pull request, which lists no check of a workflow_run.
+  report:
+    name: Report to the pull request
+    needs: [approval, integration]
+    if: always() && needs.approval.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Set the pull request's commit status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RESULT: ${{ needs.integration.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          case "$RESULT" in
+            success) state=success; description="Passed" ;;
+            cancelled) state=error; description="Cancelled" ;;
+            *) state=failure; description="Failed" ;;
+          esac
+          gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state="$state" \
+            -f context="Integration tests (fork PR)" -f description="$description" \
+            -f target_url="$RUN_URL" > /dev/null

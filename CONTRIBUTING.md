@@ -61,7 +61,7 @@ Optional scopes: `scheduler`, `purchaser`, `terraform`, `ci`, `docs`, `database-
 | **Lambda Tests** | pytest with coverage |
 | **SonarCloud** | Code quality and coverage on new code |
 
-On a pull request from a fork, the checks start once a maintainer approves the run. SonarCloud then runs in a separate workflow that a maintainer approves too. The integration tests, which need AWS credentials, run on `main` after the merge.
+On a pull request from a fork, the checks start once a maintainer approves the run. SonarCloud and the integration tests then run in separate workflows, each after a maintainer approves it. The integration tests run your code with the project's AWS credentials, so a maintainer reads the diff before approving them.
 
 ### Review Process
 

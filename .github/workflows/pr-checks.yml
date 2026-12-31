@@ -392,8 +392,8 @@ jobs:
     name: Terraform Integration Tests
     # A fork PR gets no AWS secrets, so it can only fail here, and while it waits
     # for the aws-integration approval it holds the shared concurrency group and
-    # every later run queues behind it. Fork changes are integration-tested on
-    # main once merged.
+    # every later run queues behind it. Fork PRs are integration-tested after
+    # this run instead, by integration-fork-prs.yml, once a maintainer approves.
     if: >-
       github.event.pull_request.draft != true &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -416,12 +416,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # No cache: this job holds the AWS credentials, and integration-fork-prs.yml
+      # runs a fork PR's code in main's cache scope, where it could write the
+      # entry restored here. Go trusts its build cache, and the hashes recorded in
+      # its module cache, without re-reading the files; `go mod verify` runs only
+      # after the cleanup step has run the tests.
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache: true
-          cache-dependency-path: terraform-tests/integration/go.mod
+          cache: false
 
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
