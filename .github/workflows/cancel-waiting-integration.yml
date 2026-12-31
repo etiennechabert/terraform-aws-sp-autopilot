@@ -8,8 +8,13 @@ name: Cancel waiting PR runs
 # whatever PR Checks run of its head commit hasn't finished.
 #
 # pull_request_target, so a fork PR's closing can cancel too. It checks out
-# nothing and runs none of the PR's code: the only PR value it reads is the
-# head commit SHA, through an env var.
+# nothing and runs none of the PR's code: the PR values it reads (its number,
+# head commit, head repository and branch) go through env vars, and the branch
+# name, which a fork chooses, only ever as a jq argument.
+#
+# It cancels only runs of this PR's own head repository and branch: another PR
+# can have the same head commit (a maintainer's copy of a fork PR, or a fork
+# that pushed a commit of ours on purpose to cancel our runs by closing its PR).
 
 on:
   pull_request_target:
@@ -22,18 +27,40 @@ jobs:
     name: Cancel unfinished PR Checks runs
     runs-on: ubuntu-latest
     permissions:
-      actions: write  # cancel the runs
+      actions: write        # cancel the runs
+      pull-requests: read   # see whether the PR was reopened or marked ready since
     steps:
       - name: Cancel the PR's unfinished runs
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          ACTION: ${{ github.event.action }}
+          NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
+          [[ "$NUMBER" =~ ^[0-9]+$ ]] || { echo "::error::Unexpected PR number"; exit 1; }
           [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Unexpected head SHA"; exit 1; }
+
+          # Closing and reopening a PR (a common way to re-run its checks), or
+          # marking it ready again, starts a new run of the same commit, which
+          # replaces the old one in PR Checks' concurrency group. By the time this
+          # job starts, that new run may be the unfinished one: leave it be.
+          state=$(gh api "repos/$REPO/pulls/$NUMBER" \
+            --jq 'if .state != "open" then "closed" elif .draft then "draft" else "ready" end')
+          if { [ "$ACTION" = closed ] && [ "$state" != closed ]; } ||
+             { [ "$ACTION" = converted_to_draft ] && [ "$state" = ready ]; }; then
+            echo "The pull request was reopened or marked ready again: its new run replaced the old one"
+            exit 0
+          fi
+
           ids=$(gh api -X GET "repos/$REPO/actions/runs" -f head_sha="$HEAD_SHA" -f event=pull_request -F per_page=100 \
-            --jq '.workflow_runs[] | select(.name == "PR Checks" and .status != "completed") | .id')
+            | jq -r --arg repo "$HEAD_REPO" --arg ref "$HEAD_REF" '.workflow_runs[]
+                | select(.name == "PR Checks" and .status != "completed"
+                         and .head_repository.full_name == $repo and .head_branch == $ref)
+                | .id')
           for id in $ids; do
             echo "Cancelling run $id"
             gh api -X POST "repos/$REPO/actions/runs/$id/cancel" || echo "::warning::Could not cancel run $id"
