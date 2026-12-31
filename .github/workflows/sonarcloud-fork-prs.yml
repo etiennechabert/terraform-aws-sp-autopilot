@@ -1,0 +1,168 @@
+name: SonarCloud (fork PRs)
+
+# A pull request from a fork runs PR Checks without this repository's secrets,
+# so the SonarCloud job there skips it. This workflow scans it once PR Checks
+# has passed, in this repository's context where SONAR_TOKEN exists, and only
+# after a maintainer approves the run (required reviewers on the
+# `sonarcloud-fork` environment).
+#
+# Everything that comes from the pull request is untrusted: its code, its branch
+# name and the coverage reports its run uploaded. This workflow only reads them:
+# it never installs, builds, imports or runs anything from the PR, never expands
+# PR data inside a `run:` script (it goes through env vars), takes the scanner's
+# settings from the default branch's sonar-project.properties, never from the
+# PR's copy, and writes nothing into the PR's checkout, where a symlink the PR
+# commits would send the write anywhere on the runner.
+
+on:
+  workflow_run:
+    workflows: ["PR Checks"]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  sonarcloud:
+    name: SonarCloud (fork PR)
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    environment: sonarcloud-fork
+    permissions:
+      contents: read       # check out the PR, read the default branch's scanner settings
+      actions: read        # read the environment's reviewers, download the PR Checks run's coverage reports
+      pull-requests: read  # find the PR the run belongs to
+
+    steps:
+      # GitHub creates an environment that a job names and that doesn't exist yet
+      # with no reviewers, and then runs the job unapproved: stop unless this run
+      # had to wait for a maintainer's approval.
+      - name: Require a maintainer's approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          reviewed=$(gh api "repos/$REPO/environments/sonarcloud-fork" \
+            --jq 'any(.protection_rules[]?; .type == "required_reviewers")')
+          if [ "$reviewed" != "true" ]; then
+            echo "::error::The sonarcloud-fork environment has no required reviewers. Add them in Settings > Environments, then re-run this job."
+            exit 1
+          fi
+
+      # workflow_run lists no pull request when the head is in a fork, so look up
+      # the open PR whose head is that fork branch at exactly this commit.
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          matches=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" \
+            | jq -c --arg sha "$HEAD_SHA" '[.[] | select(.head.sha == $sha) | {number, base: .base.ref, head: .head.ref}]')
+          if [ "$(jq 'length' <<<"$matches")" != "1" ]; then
+            echo "::error::Expected one open pull request at $HEAD_SHA, found: $matches"
+            exit 1
+          fi
+          number=$(jq -r '.[0].number' <<<"$matches")
+          base=$(jq -r '.[0].base' <<<"$matches")
+          head=$(jq -r '.[0].head' <<<"$matches")
+          # These go into the scanner's arguments: allow plain branch names only.
+          [[ "$number" =~ ^[0-9]+$ ]] || { echo "::error::Unexpected PR number"; exit 1; }
+          for ref in "$base" "$head"; do
+            [[ "$ref" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::Unsupported branch name"; exit 1; }
+          done
+          {
+            echo "number=$number"
+            echo "base=$base"
+            echo "head=$head"
+          } >> "$GITHUB_OUTPUT"
+
+      # PR Checks measured coverage on the PR merged into its base branch, so the
+      # scan reads that merge too, as the PR Checks job does for the repository's
+      # own branches: on the fork's head, lines the base branch moved in the same
+      # files would get other lines' coverage. Checking out this repository also
+      # brings the base branch, which SonarCloud diffs against.
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ steps.pr.outputs.number }}/merge
+          fetch-depth: 0  # Full git history for SonarCloud blame
+          persist-credentials: false
+
+      # The merge ref follows the pull request; a newer push is scanned by its own run.
+      - name: Check the merge is of the tested commit
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$(git rev-parse HEAD^2)" != "$HEAD_SHA" ]; then
+            echo "::error::The pull request's merge ref no longer merges $HEAD_SHA"
+            exit 1
+          fi
+
+      # The scanner indexes a symlinked file and reads it through the link, even
+      # when the target is outside the checkout: a PR committing
+      # `x.py -> /proc/self/environ` would have it publish its own environment,
+      # SONAR_TOKEN included, as that file's source. This repository has no
+      # symlinks, so the scan goes without the PR's.
+      - name: Remove the pull request's symlinks
+        run: find . -path ./.git -prune -o -type l -exec rm -f -- {} +
+
+      # The PR's own sonar-project.properties could point the scanner (and the
+      # token) elsewhere, so the scan reads the default branch's copy instead.
+      - name: Take the scanner settings from the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$REPO/contents/sonar-project.properties?ref=$DEFAULT_BRANCH" \
+            > "$RUNNER_TEMP/sonar-project.properties"
+
+      # Into a directory of their own, outside the PR's checkout: extracting into
+      # lambda/ would follow a symlink the PR commits there and write the run's
+      # files anywhere, over the settings above or a ~/.gitconfig that has git
+      # run a command while the scanner holds the token.
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lambda-coverage
+          path: ${{ runner.temp }}/coverage/lambda
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Download CloudFormation coverage report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cloudformation-coverage
+          path: ${{ runner.temp }}/coverage/cloudformation
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Waits for the quality gate, as the PR Checks job does for the repository's
+      # own branches. SonarCloud reports the result on the pull request itself.
+      # The coverage reports are the ones sonar-project.properties lists, read
+      # from where they were downloaded.
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dproject.settings=${{ runner.temp }}/sonar-project.properties
+            -Dsonar.python.coverage.reportPaths=${{ runner.temp }}/coverage/lambda/scheduler/coverage.xml,${{ runner.temp }}/coverage/lambda/purchaser/coverage.xml,${{ runner.temp }}/coverage/lambda/reporter/coverage.xml,${{ runner.temp }}/coverage/cloudformation/coverage.xml
+            -Dsonar.scm.revision=${{ github.event.workflow_run.head_sha }}
+            -Dsonar.pullrequest.key=${{ steps.pr.outputs.number }}
+            -Dsonar.pullrequest.branch=${{ steps.pr.outputs.head }}
+            -Dsonar.pullrequest.base=${{ steps.pr.outputs.base }}
+            -Dsonar.qualitygate.wait=true

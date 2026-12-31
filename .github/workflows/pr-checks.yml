@@ -242,7 +242,9 @@ jobs:
           name: cloudformation-coverage
           path: cloudformation/coverage.xml
           if-no-files-found: error
-          retention-days: 1
+          # sonarcloud-fork-prs.yml downloads it for a fork PR once a maintainer
+          # approves that run, which can wait up to 30 days.
+          retention-days: 30
 
   # Stage 2: Lambda tests (runs after Stage 1 passes)
   lambda-tests:
@@ -299,17 +301,22 @@ jobs:
             lambda/purchaser/coverage.xml
             lambda/reporter/coverage.xml
           if-no-files-found: error
-          retention-days: 1
+          # sonarcloud-fork-prs.yml downloads them for a fork PR once a maintainer
+          # approves that run, which can wait up to 30 days.
+          retention-days: 30
 
   # Stage 3: SonarCloud analysis (reuses the Lambda Tests coverage; nothing depends on it)
   sonarcloud:
     name: SonarCloud
     runs-on: ubuntu-latest
     needs: [lambda-tests, cloudformation]
-    # Dependabot PRs run without repository secrets, so SONAR_TOKEN is empty and
-    # the scan can only fail. Key on the PR author, not github.actor, so a
-    # maintainer re-running the job doesn't flip this back on.
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    # Dependabot and fork PRs run without repository secrets, so SONAR_TOKEN is
+    # empty and the scan can only fail. Key on the PR author, not github.actor,
+    # so a maintainer re-running the job doesn't flip this back on. Fork PRs are
+    # scanned after this run instead, by sonarcloud-fork-prs.yml.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read
 
@@ -383,7 +390,13 @@ jobs:
   # Stage 2b: Terraform integration tests (runs after fast checks, parallel with Lambda tests)
   terraform-integration-tests:
     name: Terraform Integration Tests
-    if: github.event.pull_request.draft != true
+    # A fork PR gets no AWS secrets, so it can only fail here, and while it waits
+    # for the aws-integration approval it holds the shared concurrency group and
+    # every later run queues behind it. Fork changes are integration-tested on
+    # main once merged.
+    if: >-
+      github.event.pull_request.draft != true &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     needs: [terraform-validation, tfsec-scan, lint, docs-check]
     environment: ${{ github.event_name == 'pull_request' && 'aws-integration' || 'aws-integration-auto' }}
