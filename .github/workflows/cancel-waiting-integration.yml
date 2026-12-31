@@ -1,0 +1,41 @@
+name: Cancel waiting PR runs
+
+# A pull request's integration job waits for the aws-integration approval inside
+# the shared aws-integration-tests concurrency group, and GitHub keeps one
+# pending job per group: while it waits, main's and other PRs' integration runs
+# queue behind it, and all but the newest of them are cancelled. Once the PR is
+# merged, closed or back in draft, nobody approves that run any more, so cancel
+# whatever PR Checks run of its head commit hasn't finished.
+#
+# pull_request_target, so a fork PR's closing can cancel too. It checks out
+# nothing and runs none of the PR's code: the only PR value it reads is the
+# head commit SHA, through an env var.
+
+on:
+  pull_request_target:
+    types: [closed, converted_to_draft]
+
+permissions: {}
+
+jobs:
+  cancel:
+    name: Cancel unfinished PR Checks runs
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write  # cancel the runs
+    steps:
+      - name: Cancel the PR's unfinished runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Unexpected head SHA"; exit 1; }
+          ids=$(gh api -X GET "repos/$REPO/actions/runs" -f head_sha="$HEAD_SHA" -f event=pull_request -F per_page=100 \
+            --jq '.workflow_runs[] | select(.name == "PR Checks" and .status != "completed") | .id')
+          for id in $ids; do
+            echo "Cancelling run $id"
+            gh api -X POST "repos/$REPO/actions/runs/$id/cancel" || echo "::warning::Could not cancel run $id"
+          done
+          [ -n "$ids" ] || echo "No unfinished PR Checks run for $HEAD_SHA"

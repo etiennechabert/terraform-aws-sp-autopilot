@@ -394,8 +394,11 @@ jobs:
     # for the aws-integration approval it holds the shared concurrency group and
     # every later run queues behind it. Fork PRs are integration-tested after
     # this run instead, by integration-fork-prs.yml, once a maintainer approves.
+    # Dependabot PRs never get these environment secrets either (keyed on the PR
+    # author, as the SonarCloud job is, so a maintainer's re-run doesn't flip it).
     if: >-
       github.event.pull_request.draft != true &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     needs: [terraform-validation, tfsec-scan, lint, docs-check]
