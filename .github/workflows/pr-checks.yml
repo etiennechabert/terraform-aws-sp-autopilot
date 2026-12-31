@@ -190,9 +190,12 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The checksum is the linux-amd64 line of the release's
+      # terraform-docs-v0.25.1.sha256sum: update both together.
       - name: Setup terraform-docs
         run: |
           curl -sSLo terraform-docs.tar.gz https://terraform-docs.io/dl/v0.25.1/terraform-docs-v0.25.1-$(uname)-amd64.tar.gz
+          echo "246f1a3211c9dbbed4c4af82b856dbd40acda78816ac8cdb5203c2869b659c76  terraform-docs.tar.gz" | sha256sum -c -
           tar -xzf terraform-docs.tar.gz terraform-docs
           chmod +x terraform-docs
           sudo mv terraform-docs /usr/local/bin/
