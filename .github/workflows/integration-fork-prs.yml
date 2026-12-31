@@ -1,4 +1,9 @@
 name: Integration tests (fork PRs)
+# What a maintainer approves: the run itself is on main, so without this name
+# nothing on it says which fork and commit it would test.
+run-name: >-
+  Integration tests of ${{ github.event.workflow_run.head_repository.full_name }}:${{ github.event.workflow_run.head_branch }}
+  at ${{ github.event.workflow_run.head_sha }}
 
 # A pull request from a fork runs PR Checks without this repository's secrets,
 # so the Terraform integration tests there skip it. This workflow runs them once
@@ -9,6 +14,8 @@ name: Integration tests (fork PRs)
 # Terraform, Lambdas and Go tests) with the AWS credentials. Approving a run
 # means: I have read this pull request's diff at this commit, and it may use the
 # integration account. So:
+# - The run's name gives the fork, branch and commit: check that the commit is
+#   the one you read before approving.
 # - The approval is its own job (`approval`, on the `aws-integration`
 #   environment), outside the `aws-integration-tests` concurrency group, so a run
 #   waiting for it doesn't hold up main's or the repository's own PRs' runs.
@@ -16,8 +23,13 @@ name: Integration tests (fork PRs)
 #   tested it, and stop unless that merge is of the commit the run was created
 #   for: a push after the approval is never run under it. Each push starts a new
 #   run that asks again.
-# - Nothing here writes a cache (setup-go's is off): this runs in the default
-#   branch's context, whose caches main's own workflows restore.
+# - This runs in the default branch's cache scope, which main's workflows
+#   restore from, and the PR's code can write a cache there: any step can, with
+#   the token the runner holds for the job. setup-go's cache is therefore off
+#   here and in pr-checks.yml's integration job, the job that holds the AWS
+#   credentials on main, so nothing it runs can come from a cache this run
+#   wrote. The jobs that restore main's pip and npm caches hold no secrets and
+#   only read the repository.
 # - The PR's commit status is set by a job that runs none of the PR's code.
 
 on:
@@ -119,10 +131,13 @@ jobs:
       TERRAFORM_VERSION: '1.11.0'
 
     steps:
+      # Depth 2 brings the merge's parents: in a depth-1 clone the merge commit
+      # has none, and the check below couldn't read HEAD^2.
       - name: Check out the pull request
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/pull/${{ needs.approval.outputs.number }}/merge
+          fetch-depth: 2
           persist-credentials: false
 
       # The merge ref follows the pull request; a commit pushed after the
